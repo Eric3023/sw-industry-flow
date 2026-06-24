@@ -4,11 +4,11 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: '新应用 | 扣子编程',
-    template: '%s | 扣子编程',
+    default: '申万二级行业资金流向',
+    template: '%s | 申万行业资金流向',
   },
   description:
-    '扣子编程是一款一站式云端 Vibe Coding 开发平台。通过对话轻松构建智能体、工作流和网站，实现从创意到上线的无缝衔接。',
+    '申万二级行业板块资金流向数据展示，实时监控主力资金介入情况',
   keywords: [
     '扣子编程',
     'Coze Code',
