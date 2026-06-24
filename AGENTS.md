@@ -92,3 +92,36 @@ pnpm run start
 - 数据来源于akshare金融数据库
 - 当akshare获取失败时，系统会自动返回演示数据
 - API有30秒超时保护
+
+## 本地运行指南
+
+### 前置要求
+
+- Node.js 18+ 
+- Python 3.8+
+- pnpm (推荐) 或 npm/yarn
+
+### 安装步骤
+
+```bash
+# 1. 克隆项目
+git clone <项目仓库地址>
+cd projects
+
+# 2. 安装前端依赖
+pnpm install
+
+# 3. 安装Python依赖 (用于获取金融数据)
+pip install akshare pandas
+
+# 4. 启动开发服务器
+pnpm run dev
+```
+
+### 访问页面
+
+开发服务器启动后，访问 http://localhost:5000
+
+### 获取真实数据
+
+确保网络通畅，akshare会自动从东方财富获取实时数据。如果网络受限，页面会显示模拟数据作为兜底。
