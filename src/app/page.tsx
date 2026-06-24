@@ -14,6 +14,8 @@ interface IndustryData {
   介入净额: number;
   介入度: number | string;
   当日占比: number | string;
+  成分股: number;
+  净流入最大股: string;
 }
 
 type SortField = keyof IndustryData;
@@ -256,12 +258,28 @@ export default function SWIndustryPage() {
                       当日占比 <SortIcon field="当日占比" />
                     </div>
                   </th>
+                  <th
+                    className="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
+                    onClick={() => handleSort("成分股")}
+                  >
+                    <div className="flex items-center justify-center gap-1">
+                      成分股 <SortIcon field="成分股" />
+                    </div>
+                  </th>
+                  <th
+                    className="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
+                    onClick={() => handleSort("净流入最大股")}
+                  >
+                    <div className="flex items-center justify-center gap-1">
+                      净流入最大股 <SortIcon field="净流入最大股" />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={11} className="px-4 py-12 text-center text-gray-500">
                       <div className="flex items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin" />
                         加载中...
@@ -270,7 +288,7 @@ export default function SWIndustryPage() {
                   </tr>
                 ) : sortedData.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={11} className="px-4 py-12 text-center text-gray-500">
                       暂无数据
                     </td>
                   </tr>
@@ -345,6 +363,14 @@ export default function SWIndustryPage() {
                       </td>
                       <td className="px-4 py-3 text-center text-sm text-gray-700">
                         {formatPercent(item.当日占比)}
+                      </td>
+                      <td className="px-4 py-3 text-center text-sm text-gray-700">
+                        成分股列表({item.成分股})
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
+                          {item.净流入最大股}
+                        </span>
                       </td>
                     </tr>
                   ))

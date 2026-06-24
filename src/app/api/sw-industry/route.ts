@@ -79,11 +79,19 @@ function generateMockData() {
     { name: "建筑装饰", code: "H600100" },
   ];
 
+  // 净流入最大股的候选列表
+  const topStocks = [
+    "长江电力", "中国平安", "招商银行", "贵州茅台", "宁德时代",
+    "比亚迪", "紫金矿业", "恒瑞医药", "海康威视", "美的集团",
+    "隆基绿能", "中国中免", "迈瑞医疗", "立讯精密", "中芯国际"
+  ];
+
   return sectors.map((sector, index) => {
     const change = (Math.random() * 10 - 3).toFixed(2);
     const price = (Math.random() * 10000 + 1000).toFixed(2);
     const netInflow = Math.random() * 500 - 100;
     const ratio = Math.random() * 15;
+    const stockCount = Math.floor(Math.random() * 50) + 10; // 成分股数量10-60
 
     return {
       序号: index + 1,
@@ -96,6 +104,8 @@ function generateMockData() {
       介入净额: netInflow * 100000000,
       介入度: (Math.abs(netInflow) * 10).toFixed(2),
       当日占比: ratio.toFixed(2),
+      成分股: stockCount,
+      净流入最大股: topStocks[Math.floor(Math.random() * topStocks.length)],
     };
   });
 }
