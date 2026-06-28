@@ -1,7 +1,20 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { ChevronDown, ChevronUp, Calendar, RefreshCw, TrendingUp, TrendingDown } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Calendar, RefreshCw, TrendingUp, TrendingDown, ChevronDown, ChevronUp, ChevronRight } from "lucide-react";
+
+interface IndustryChild {
+  板块: string;
+  代码: string;
+  最新: number;
+  今日涨幅: number;
+  涨停家数: number;
+  介入净额: number;
+  介入度: number | string;
+  当日占比: number | string;
+  成分股: number;
+  净流入最大股: string;
+}
 
 interface IndustryData {
   序号: number;
@@ -10,12 +23,14 @@ interface IndustryData {
   最新: number;
   今日涨幅: number;
   涨停家数: number;
-  连续净流入天数: number;
   介入净额: number;
   介入度: number | string;
   当日占比: number | string;
   成分股: number;
   净流入最大股: string;
+  level: number;
+  parent: string;
+  children?: IndustryChild[];
 }
 
 type SortField = keyof IndustryData;
@@ -23,24 +38,26 @@ type SortDirection = "asc" | "desc";
 
 const periodOptions = [
   { label: "当日", value: "day" },
-  { label: "3日合计", value: "3day" },
   { label: "5日合计", value: "5day" },
   { label: "10日合计", value: "10day" },
-  { label: "34日合计", value: "34day" },
-  { label: "55日合计", value: "55day" },
 ];
 
 export default function SWIndustryPage() {
   const [data, setData] = useState<IndustryData[]>([]);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState("day");
-  const [date, setDate] = useState(() => {
-    const now = new Date();
-    return now.toISOString().split("T")[0];
-  });
+  const [date, setDate] = useState("");
   const [sortField, setSortField] = useState<SortField>("介入净额");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isFallback, setIsFallback] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setMounted(true);
+    const today = new Date();
+    setDate(today.toISOString().split("T")[0]);
+  }, []);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -74,18 +91,33 @@ export default function SWIndustryPage() {
     }
   };
 
-  const sortedData = [...data].sort((a, b) => {
-    const aVal = a[sortField];
-    const bVal = b[sortField];
-    const modifier = sortDirection === "asc" ? 1 : -1;
+  const toggleExpand = (code: string) => {
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) {
+        next.delete(code);
+      } else {
+        next.add(code);
+      }
+      return next;
+    });
+  };
 
-    if (typeof aVal === "number" && typeof bVal === "number") {
-      return (aVal - bVal) * modifier;
-    }
-    return String(aVal).localeCompare(String(bVal)) * modifier;
-  });
+  const sortedData = useMemo(() => {
+    return [...data].sort((a, b) => {
+      const aVal = a[sortField];
+      const bVal = b[sortField];
+      const modifier = sortDirection === "asc" ? 1 : -1;
 
-  const formatAmount = (value: number) => {
+      if (typeof aVal === "number" && typeof bVal === "number") {
+        return (aVal - bVal) * modifier;
+      }
+      return String(aVal).localeCompare(String(bVal)) * modifier;
+    });
+  }, [data, sortField, sortDirection]);
+
+  const formatAmount = (value: number | undefined | null) => {
+    value = Number(value ?? 0);
     if (Math.abs(value) >= 100000000) {
       return `${(value / 100000000).toFixed(2)}亿`;
     }
@@ -95,8 +127,8 @@ export default function SWIndustryPage() {
     return value.toFixed(2);
   };
 
-  const formatPercent = (value: number | string) => {
-    const num = typeof value === "string" ? parseFloat(value) : value;
+  const formatPercent = (value: number | string | undefined | null) => {
+    const num = typeof value === "string" ? parseFloat(value) : Number(value ?? 0);
     return `${num.toFixed(2)}%`;
   };
 
@@ -111,9 +143,106 @@ export default function SWIndustryPage() {
     );
   };
 
+  const renderRow = (item: IndustryData, isChild: boolean = false): React.ReactElement => {
+    const isExpanded = expandedRows.has(item.代码);
+    const hasChildren = !isChild && item.children && item.children.length > 0;
+    const isSecondary = item.level === 2;
+
+    return (
+      <>
+        <tr
+          key={item.代码}
+          className={`hover:bg-gray-50 transition-colors ${isChild ? "bg-gray-50" : ""}`}
+        >
+          <td className={`px-4 py-3 text-sm text-gray-900 ${isChild ? "pl-10" : ""}`}>
+            {isChild ? "" : item.序号}
+          </td>
+          <td className="px-4 py-3">
+            <div className={`flex items-center gap-2 ${isChild ? "pl-6" : ""}`}>
+              {!isChild && hasChildren && (
+                <button
+                  onClick={() => toggleExpand(item.代码)}
+                  className="p-1 hover:bg-gray-200 rounded transition-colors"
+                >
+                  {isExpanded ? (
+                    <ChevronDown className="h-4 w-4 text-gray-500" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 text-gray-500" />
+                  )}
+                </button>
+              )}
+              {!hasChildren && !isChild && <div className="w-5" />}
+              {isChild && <div className="w-5" />}
+              <span className={`text-sm font-medium ${isSecondary ? "text-blue-700" : "text-gray-900"}`}>
+                {item.板块}
+                {item.代码 && (
+                  <span className="text-xs text-gray-500 font-normal ml-1.5">
+                    （{item.代码}）
+                  </span>
+                )}
+              </span>
+            </div>
+          </td>
+          <td className="px-4 py-3 text-center">
+            <div className="flex items-center justify-center gap-1">
+              {(item.今日涨幅 ?? 0) > 0 ? (
+                <TrendingUp className="h-4 w-4 text-red-600" />
+              ) : (item.今日涨幅 ?? 0) < 0 ? (
+                <TrendingDown className="h-4 w-4 text-green-600" />
+              ) : null}
+              <span
+                className={`text-sm font-medium ${
+                  (item.今日涨幅 ?? 0) > 0
+                    ? "text-red-600"
+                    : (item.今日涨幅 ?? 0) < 0
+                      ? "text-green-600"
+                      : "text-gray-900"
+                }`}
+              >
+                {(item.今日涨幅 ?? 0) > 0 ? "+" : ""}
+                {Number(item.今日涨幅 ?? 0).toFixed(2)}%
+              </span>
+            </div>
+          </td>
+          <td className="px-4 py-3 text-center text-sm text-gray-700">
+            {item.涨停家数 > 0 ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-100 text-red-700 font-medium">
+                {item.涨停家数}
+              </span>
+            ) : (
+              <span className="text-gray-400">0</span>
+            )}
+          </td>
+          <td className="px-4 py-3 text-center">
+            <span className={`text-sm font-semibold ${item.介入净额 >= 0 ? "text-red-600" : "text-green-600"}`}>
+              {item.介入净额 >= 0 ? "" : "-"}
+              {formatAmount(Math.abs(item.介入净额))}
+            </span>
+          </td>
+          <td className="px-4 py-3 text-center text-sm text-gray-700">
+            {formatPercent(item.介入度)}
+          </td>
+          <td className="px-4 py-3 text-center text-sm text-gray-700">
+            {formatPercent(item.当日占比)}
+          </td>
+          <td className="px-4 py-3 text-center text-sm text-gray-700">
+            {item.成分股 > 0 ? `成分股列表(${item.成分股})` : "-"}
+          </td>
+          <td className="px-4 py-3 text-center">
+            <span className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
+              {item.净流入最大股 || "-"}
+            </span>
+          </td>
+        </tr>
+        {isExpanded && hasChildren && item.children?.map((child) => (
+          renderRow({ ...child, 序号: 0, level: 2, parent: item.板块 } as IndustryData, true)
+        ))}
+      </>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* 顶部标题栏 */}
       <header className="bg-white border-b border-gray-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 py-4">
           <h1 className="text-xl font-bold text-gray-900">申万二级行业资金流向</h1>
@@ -123,16 +252,14 @@ export default function SWIndustryPage() {
                 当前为演示数据
               </span>
             )}
-            数据更新时间: {new Date().toLocaleString("zh-CN")}
+            数据更新时间: {mounted ? new Date().toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" }) : "-"}
           </p>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-6">
-        {/* 筛选工具栏 */}
         <div className="bg-white rounded-lg shadow-sm p-4 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            {/* 时间维度选择 */}
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-600">时间维度:</span>
               <div className="flex bg-gray-100 rounded-lg p-1">
@@ -152,7 +279,6 @@ export default function SWIndustryPage() {
               </div>
             </div>
 
-            {/* 日期选择 */}
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2">
                 <label className="text-sm text-gray-600">日期:</label>
@@ -167,7 +293,6 @@ export default function SWIndustryPage() {
                 </div>
               </div>
 
-              {/* 刷新按钮 */}
               <button
                 onClick={fetchData}
                 disabled={loading}
@@ -180,7 +305,6 @@ export default function SWIndustryPage() {
           </div>
         </div>
 
-        {/* 数据表格 */}
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -195,19 +319,11 @@ export default function SWIndustryPage() {
                     </div>
                   </th>
                   <th
-                    className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 min-w-[180px]"
+                    className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100 min-w-[200px]"
                     onClick={() => handleSort("板块")}
                   >
                     <div className="flex items-center gap-1">
                       板块 <SortIcon field="板块" />
-                    </div>
-                  </th>
-                  <th
-                    className="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                    onClick={() => handleSort("最新")}
-                  >
-                    <div className="flex items-center justify-center gap-1">
-                      最新价 <SortIcon field="最新" />
                     </div>
                   </th>
                   <th
@@ -224,14 +340,6 @@ export default function SWIndustryPage() {
                   >
                     <div className="flex items-center justify-center gap-1">
                       涨停家数 <SortIcon field="涨停家数" />
-                    </div>
-                  </th>
-                  <th
-                    className="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-                    onClick={() => handleSort("连续净流入天数")}
-                  >
-                    <div className="flex items-center justify-center gap-1">
-                      连续净流入天数 <SortIcon field="连续净流入天数" />
                     </div>
                   </th>
                   <th
@@ -279,7 +387,7 @@ export default function SWIndustryPage() {
               <tbody className="divide-y divide-gray-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={11} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
                       <div className="flex items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin" />
                         加载中...
@@ -288,101 +396,20 @@ export default function SWIndustryPage() {
                   </tr>
                 ) : sortedData.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="px-4 py-12 text-center text-gray-500">
+                    <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
                       暂无数据
                     </td>
                   </tr>
                 ) : (
-                  sortedData.map((item, idx) => (
-                    <tr
-                      key={`${item.代码}-${idx}`}
-                      className="hover:bg-gray-50 transition-colors"
-                    >
-                      <td className="px-4 py-3 text-sm text-gray-900">{item.序号}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-gray-900">{item.板块}</span>
-                          <span className="text-xs text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">
-                            {item.代码}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-center text-sm text-gray-900">
-                        {item.最新 ? item.最新.toLocaleString() : "-"}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          {item.今日涨幅 > 0 ? (
-                            <TrendingUp className="h-4 w-4 text-red-600" />
-                          ) : item.今日涨幅 < 0 ? (
-                            <TrendingDown className="h-4 w-4 text-green-600" />
-                          ) : null}
-                          <span
-                            className={`text-sm font-medium ${
-                              item.今日涨幅 > 0
-                                ? "text-red-600"
-                                : item.今日涨幅 < 0
-                                  ? "text-green-600"
-                                  : "text-gray-900"
-                            }`}
-                          >
-                            {item.今日涨幅 > 0 ? "+" : ""}
-                            {item.今日涨幅.toFixed(2)}%
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-center text-sm text-gray-700">
-                        {item.涨停家数 > 0 ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-100 text-red-700 font-medium">
-                            {item.涨停家数}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">0</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center text-sm text-gray-700">
-                        {item.连续净流入天数 > 0 ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-green-100 text-green-700">
-                            {item.连续净流入天数}天
-                          </span>
-                        ) : item.连续净流入天数 < 0 ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-red-100 text-red-700">
-                            {Math.abs(item.连续净流入天数)}天
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="text-sm font-semibold text-red-600">
-                          {formatAmount(item.介入净额)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center text-sm text-gray-700">
-                        {formatPercent(item.介入度)}
-                      </td>
-                      <td className="px-4 py-3 text-center text-sm text-gray-700">
-                        {formatPercent(item.当日占比)}
-                      </td>
-                      <td className="px-4 py-3 text-center text-sm text-gray-700">
-                        成分股列表({item.成分股})
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="text-sm font-medium text-blue-600 hover:text-blue-800 cursor-pointer">
-                          {item.净流入最大股}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  sortedData.map((item) => renderRow(item))
                 )}
               </tbody>
             </table>
           </div>
         </div>
 
-        {/* 底部说明 */}
         <div className="mt-6 text-xs text-gray-500 text-center">
-          <p>数据来源: akshare金融数据库 | 仅供技术演示，数据仅供参考</p>
+          <p>技术支持：关钧OGT</p>
         </div>
       </main>
     </div>
